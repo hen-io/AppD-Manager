@@ -10,7 +10,6 @@ const { text, fill } = require("./shared/text");
 const t = text.updating;
 const REPO = "hen-io/AppD-Manager";
 const API = `https://api.github.com/repos/${REPO}`;
-const rawUrl = (tag, file) => `https://raw.githubusercontent.com/${REPO}/${tag}/${file}`;
 const tarballUrl = (tag) => `https://codeload.github.com/${REPO}/tar.gz/refs/tags/${tag}`;
 const installDir = path.dirname(lib.launcher);
 const isBuild = path.join(installDir, "resources", "app") === __dirname;
@@ -112,10 +111,10 @@ async function check() {
   const { tag = null, name = "", notes = "", url = releasesUrl, beta = false } = release || {};
   const latest = tag ? tag.replace(/^v/, "") : current;
   const available = await isUpdate(release, current, channel);
-  const blocked = available ? await whyNot(tag) : "";
+  const blocked = available ? await whyNot() : "";
   return { current, latest, tag, name, notes, url, available, blocked, channel, beta };
 }
-async function whyNot(tag) {
+async function whyNot() {
   if (!isBuild) return t.fromSource;
   if (lib.WINDOWS && !writable()) {
     return fill(t.notWritable, { folder: installDir });
@@ -299,7 +298,7 @@ async function install(tag) {
   const info = tag ? { tag: String(tag) } : await check();
   if (tag) {
     if (!/^[\w.+-]+$/.test(info.tag)) throw new Error(fill(t.notVersion, { tag: info.tag }));
-    info.blocked = await whyNot(info.tag);
+    info.blocked = await whyNot();
   } else if (!info.available) throw new Error(t.upToDate);
   if (info.blocked) throw new Error(info.blocked);
   if (lib.prefs().backupBeforeUpdate) backup();

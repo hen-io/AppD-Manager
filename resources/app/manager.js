@@ -27,6 +27,7 @@ pendingEdit = editRequest(process.argv);
 const CORES = Math.max(1, require("os").availableParallelism?.() || require("os").cpus().length);
 let lastUse = { at: 0, apps: {} };
 const UNDO_MS = 12e3;
+const trashTimers = /* @__PURE__ */ new Map();
 let disk = { at: 0, value: null, pending: null };
 let unsaved = false;
 let leaving = false;
@@ -224,10 +225,16 @@ const handlers = {
     if (lib.runningPid(id)) throw new Error(text.errors.closeFirst);
     const undo = lib.remove(id);
     lib.sync();
-    if (undo) setTimeout(() => lib.emptyTrash(id), UNDO_MS + 3e3);
+    clearTimeout(trashTimers.get(id));
+    if (undo) trashTimers.set(id, setTimeout(() => {
+      trashTimers.delete(id);
+      lib.emptyTrash(id);
+    }, UNDO_MS + 3e3));
     return { removed: true, undo, state: state() };
   },
   undoRemove(id) {
+    clearTimeout(trashTimers.get(id));
+    trashTimers.delete(id);
     lib.restore(id);
     lib.sync();
     return { state: state() };

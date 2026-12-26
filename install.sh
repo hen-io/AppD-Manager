@@ -35,6 +35,9 @@ if (( UNINSTALL )); then
     rm -rf "$DEST"
     [[ -L "$BIN_DIR/appd" ]] && rm -f "$BIN_DIR/appd"
     rm -f "$DESKTOP_DIR"/appd-*.desktop "$DESKTOP_DIR/appdmanager.desktop"
+    for entry in "${XDG_CONFIG_HOME:-$HOME/.config}"/autostart/appd-*.desktop; do
+        [[ -f "$entry" ]] && grep -qx 'X-AppD-Manager=true' "$entry" && rm -f "$entry"
+    done
     command -v kbuildsycoca6 >/dev/null && kbuildsycoca6 >/dev/null 2>&1 || true
     say "AppD-Manager is removed. Your apps are still in ~/.AppD-manager."
     exit 0

@@ -956,9 +956,10 @@ function exportApps() {
   for (const id of list()) {
     try {
       const config = JSON.parse(fs.readFileSync(configPath(id), "utf8"));
-      const icon = iconFile(id, load(id));
+      const cfg = load(id);
+      const icon = iconFile(id, cfg);
       const own = icon && path.dirname(icon) === appDir(id);
-      const tabIcons = Object.values(tabPictures(id, load(id))).map((file) => ({ name: path.basename(file), data: fs.readFileSync(file).toString("base64") }));
+      const tabIcons = Object.values(tabPictures(id, cfg)).map((file) => ({ name: path.basename(file), data: fs.readFileSync(file).toString("base64") }));
       apps.push({ id, config, icon: own ? { name: path.basename(icon), data: fs.readFileSync(icon).toString("base64") } : null, ...tabIcons.length ? { tabIcons } : {} });
     } catch {
     }
@@ -1180,6 +1181,7 @@ function writeDesktop(id, cfg) {
     `Icon=${entryValue(iconFile(id, cfg) || cfg.icon)}`,
     "Categories=Network;",
     `StartupWMClass=${desktopId(id)}`,
+    "SingleMainWindow=true",
     ...appType(cfg).menu ? [] : ["NoDisplay=true"],
     `Actions=${Object.keys({ ...APP_ACTIONS, ...appType(cfg).actions }).join(";")};`
   ], Object.entries({ ...APP_ACTIONS, ...appType(cfg).actions }).flatMap(([action, label]) => [
@@ -1231,7 +1233,8 @@ function writeManagerDesktop() {
     `Exec=${execArg(launcher)} manager`,
     `Icon=${entryValue(path.join(__dirname, "manager", "icon.svg"))}`,
     "Categories=Utility;",
-    `StartupWMClass=${MANAGER_DESKTOP_ID}`
+    `StartupWMClass=${MANAGER_DESKTOP_ID}`,
+    "SingleMainWindow=true"
   ]);
 }
 function sync() {

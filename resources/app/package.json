@@ -1,6 +1,6 @@
 {
   "name": "AppD-Manager",
-  "version": "1.0.0.BETA.5.4",
+  "version": "1.0.0.BETA.5.5",
   "description": "Easily create standalone container applications for your webapps on Linux and Windows!",
   "author": {
     "name": "hen-io",
@@ -13,13 +13,16 @@
     "postinstall": "node node_modules/electron/install.js"
   },
   "dependencies": {
-    "@ghostery/adblocker": "^2.20.1",
+    "@ghostery/adblocker": "^2.20.3",
     "@material/web": "2.5.0",
-    "darkreader": "^4.9.133",
-    "electron": "^45.0.0",
+    "darkreader": "^4.9.135",
+    "electron": "^45.8.2",
     "lit": "3.3.3"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"
+  },
+  "allowScripts": {
+    "esbuild": true
   }
 }
