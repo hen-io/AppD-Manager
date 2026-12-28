@@ -44,6 +44,7 @@ module.exports = function createTabs({ win, cfg, lib, pagePreferences, backgroun
     bottom: cfg.tabBarPosition === "bottom" ? barSize : 0,
     left: cfg.tabBarPosition === "left" ? barSize : 0
   };
+  const awake = (tab) => cfg.tabAwake || tab.cfg.awake === true;
   const isShown = (tab) => Boolean(tab.pane) && tab.pane.tab === tab.index;
   const alive = (pane) => pane.window && !pane.window.isDestroyed();
   const focusIn = (pane, contents) => {
@@ -117,6 +118,7 @@ module.exports = function createTabs({ win, cfg, lib, pagePreferences, backgroun
         favicon: cfg.tabShowIcons ? tab.favicon : "",
         icon: cfg.tabShowIcons ? iconOf(tab.cfg.icon) || appIcon : null,
         display: tab.cfg.display || "",
+        ...colourOf(tab),
         badge: tab.badge,
         audible: tab.audible,
         state: tab.paused ? "paused" : !tab.view ? "unloaded" : tab.loading ? "loading" : "live"
@@ -125,6 +127,12 @@ module.exports = function createTabs({ win, cfg, lib, pagePreferences, backgroun
         if (pane.ready && !pane.bar.webContents.isDestroyed()) pane.bar.webContents.send("appd-tabs-state", { active: pane.tab, peek: pane.peek, tabs: list });
       }
     }, 30);
+  }
+  function colourOf(tab) {
+    const color = tab.cfg.color || cfg.tabColor;
+    if (!/^#[0-9a-f]{6}$/i.test(color || "")) return { color: "", onColor: "" };
+    const [r, g, b] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16) / 255).map((c) => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    return { color, onColor: 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? "#000000" : "#ffffff" };
   }
   const pictures = /* @__PURE__ */ new Map();
   const mdiFile = path.join(lib.appDir(process.env.APPD_ID), "mdi-icons.json");
@@ -334,7 +342,7 @@ module.exports = function createTabs({ win, cfg, lib, pagePreferences, backgroun
   }
   function ensure(tab, pane, url = tab.cfg.url) {
     if (tab.view) return tab.view;
-    const view = new WebContentsView({ webPreferences: pagePreferences });
+    const view = new WebContentsView({ webPreferences: awake(tab) ? { ...pagePreferences, backgroundThrottling: false } : pagePreferences });
     view.setBackgroundColor(background);
     view.setVisible(false);
     view.setBounds(pageRect(pane));
@@ -352,14 +360,14 @@ module.exports = function createTabs({ win, cfg, lib, pagePreferences, backgroun
   }
   function setThrottled(tab, on) {
     try {
-      tab.view?.webContents.setBackgroundThrottling(on ? true : cfg.backgroundThrottling);
+      tab.view?.webContents.setBackgroundThrottling(on ? true : !awake(tab) && cfg.backgroundThrottling);
     } catch {
     }
   }
   function startIdle(tab) {
     clearTimeout(tab.timer);
     if (!tab.view || tab.paused) return;
-    if (mode === "keep" || tab.cfg.keepAlive) return setThrottled(tab, false);
+    if (mode === "keep" || tab.cfg.keepAlive || awake(tab)) return setThrottled(tab, false);
     setThrottled(tab, true);
     if (mode === "pause" || mode === "unload") tab.timer = setTimeout(() => settle(tab), cfg.tabInactiveAfterSeconds * 1e3);
   }
@@ -495,6 +503,7 @@ module.exports = function createTabs({ win, cfg, lib, pagePreferences, backgroun
     if (url) open(url);
     else if (startIndex >= 0) select(startIndex, { focus: false });
     else showWelcome(main);
+    for (const tab of tabs) if (awake(tab)) ensure(tab, main);
     if (cfg.tabLazyLoad || startIndex < 0) return;
     for (const tab of tabs) ensure(tab, main);
   }
@@ -667,7 +676,8 @@ module.exports = function createTabs({ win, cfg, lib, pagePreferences, backgroun
     homeUrl: () => (tabs[focused().tab] ?? tabs[0]).cfg.url,
     homeOf: (page) => tabs.find((tab) => tab.view?.webContents === page)?.cfg.url ?? null,
     hosts: () => live().map((tab) => URL.canParse(tab.cfg.url) ? new URL(tab.cfg.url).hostname : "").filter(Boolean),
-    pages: () => tabs.filter((tab) => tab.view && !tab.paused).map((tab) => tab.view.webContents),
+    pages: () => tabs.filter((tab) => tab.view && !tab.paused && !awake(tab)).map((tab) => tab.view.webContents),
+    awake: () => tabs.filter((tab) => tab.view && awake(tab)).map((tab) => tab.view.webContents),
     all: () => tabs.filter((tab) => tab.view).map((tab) => tab.view.webContents),
     named: () => tabs.filter((tab) => tab.view && !tab.paused).map((tab) => ({ page: tab.view.webContents, name: tab.cfg.name }))
   };

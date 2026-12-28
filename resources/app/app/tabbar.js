@@ -39,7 +39,10 @@ module.exports = function barPage({ dark, hues, basic = false, position, icons, 
     ${vertical ? "" : `button::after { content: ""; position: absolute; ${bottom ? "top" : "bottom"}: 0; left: 14px; right: 14px; height: 3px;
       border-radius: ${bottom ? "0 0 3px 3px" : "3px 3px 0 0"}; background: var(--accent); transform: scaleX(0); transition: transform .22s cubic-bezier(.2, 0, 0, 1); }
     button[aria-selected=true]::after { transform: scaleX(1); }`}
-    .face { flex: none; width: 20px; height: 20px; border-radius: 5px; object-fit: contain; }
+    .face { flex: none; width: 20px; height: 20px; object-fit: contain; }
+    button.coloured { --label-accent: color-mix(in oklab, var(--accent) 72%, var(--ink)); --tone: color-mix(in oklab, var(--accent) 24%, var(--surface)); }
+    button.coloured:not([aria-selected=true]) { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+    button.coloured:not([aria-selected=true]):hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
     .letter { display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--accent) 30%, var(--surface)); color: var(--ink); font: 700 11px/1 system-ui, sans-serif; }
     .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .badge { flex: none; min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font: 700 11px/18px system-ui, sans-serif; text-align: center; }
@@ -96,6 +99,11 @@ module.exports = function barPage({ dark, hues, basic = false, position, icons, 
         button.setAttribute('role', 'tab');
         button.setAttribute('aria-selected', String(index === state.active));
         button.dataset.index = String(index);
+        if (tab.color) {
+          button.classList.add('coloured');
+          button.style.setProperty('--accent', tab.color);
+          button.style.setProperty('--on-accent', tab.onColor);
+        }
         button.title = tab.state === 'paused' ? WORDS.paused.replace('{name}', tab.name) : (tab.state === 'unloaded' ? WORDS.unloaded.replace('{name}', tab.name) : tab.name);
         const letter = () => make('span', { className: 'face letter', textContent: tab.name.trim().charAt(0).toUpperCase() || '?' });
         if (!showFace) {

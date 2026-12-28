@@ -214,6 +214,8 @@ const DEFAULTS = {
   autostart: false,
   type: "app",
   tabs: [],
+  tabColor: "",
+  tabAwake: false,
   tabBarPosition: "top",
   tabInactive: "throttle",
   tabInactiveAfterSeconds: 60,
@@ -578,10 +580,11 @@ function validate(cfg) {
   if (isMultiTab(cfg)) {
     if (!cfg.tabs.length) throw new Error(text.errors.noTabs);
     cfg.tabs.forEach((tab, index) => {
-      if (!plainObject(tab) || typeof tab.name !== "string" || typeof tab.url !== "string" || tab.keepAlive !== void 0 && typeof tab.keepAlive !== "boolean" || tab.icon !== void 0 && typeof tab.icon !== "string" || tab.display !== void 0 && !["", "both", "name", "icon"].includes(tab.display) || tab.home !== void 0 && typeof tab.home !== "boolean") {
+      if (!plainObject(tab) || typeof tab.name !== "string" || typeof tab.url !== "string" || tab.keepAlive !== void 0 && typeof tab.keepAlive !== "boolean" || tab.awake !== void 0 && typeof tab.awake !== "boolean" || tab.icon !== void 0 && typeof tab.icon !== "string" || tab.display !== void 0 && !["", "both", "name", "icon"].includes(tab.display) || tab.home !== void 0 && typeof tab.home !== "boolean") {
         throw new Error(fill(text.errors.badTab, { number: index + 1 }));
       }
       if (!/^https?:\/\//i.test(tab.url) || !URL.canParse(tab.url)) throw new Error(fill(text.errors.badTabUrl, { number: index + 1, url: tab.url }));
+      if (tab.color && !/^#[0-9a-f]{6}$/i.test(tab.color)) throw new Error(fill(text.errors.badTabColour, { number: index + 1 }));
     });
   }
   const unknown = cfg.extensions.find((name) => !(name in EXTENSIONS));
@@ -611,6 +614,7 @@ function validate(cfg) {
   if (oddEntry !== void 0) throw new Error(fill(text.errors.customExtension, { entry: oddEntry }));
   if (cfg.proxy && !/^(https?|socks[45]?):\/\/[^\s/]+(:\d+)?\/?$/i.test(cfg.proxy)) throw new Error(text.errors.proxy);
   if (cfg.windowBorderColor && !/^#[0-9a-f]{6}$/i.test(cfg.windowBorderColor)) throw new Error(text.errors.borderColour);
+  if (cfg.tabColor && !/^#[0-9a-f]{6}$/i.test(cfg.tabColor)) throw new Error(text.errors.tabColour);
   if (!/^https?:\/\/[^\s/]+/i.test(cfg.sponsorBlockServer)) throw new Error(text.errors.sponsorServer);
 }
 function extensionDefaults() {
@@ -734,7 +738,16 @@ function settleTabs(cfg) {
     if (!plainObject(tab)) return tab;
     const url = typeof tab.url === "string" ? tab.url.trim() : tab.url;
     const name = typeof tab.name === "string" ? tab.name.trim() : tab.name;
-    return { name: name || (typeof url === "string" && URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, "") : ""), url, icon: typeof tab.icon === "string" ? tab.icon.trim() : "", display: ["both", "name", "icon"].includes(tab.display) ? tab.display : "", home: tab.home === true, keepAlive: tab.keepAlive !== false };
+    return {
+      name: name || (typeof url === "string" && URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, "") : ""),
+      url,
+      icon: typeof tab.icon === "string" ? tab.icon.trim() : "",
+      display: ["both", "name", "icon"].includes(tab.display) ? tab.display : "",
+      home: tab.home === true,
+      keepAlive: tab.keepAlive !== false,
+      color: typeof tab.color === "string" ? tab.color.trim().toLowerCase() : "",
+      awake: tab.awake === true
+    };
   });
   const home2 = cfg.tabs.findIndex((tab) => plainObject(tab) && tab.home);
   cfg.tabs = cfg.tabs.map((tab, index) => plainObject(tab) && tab.home && index !== home2 ? { ...tab, home: false } : tab);

@@ -89,6 +89,8 @@ if (!cfg.backgroundThrottling) {
   for (const name of ["disable-renderer-backgrounding", "disable-backgrounding-occluded-windows", "disable-background-timer-throttling"]) {
     app.commandLine.appendSwitch(name);
   }
+} else if (lib.isMultiTab(cfg) && (cfg.tabAwake || cfg.tabs.some((tab) => tab.awake))) {
+  app.commandLine.appendSwitch("disable-renderer-backgrounding");
 }
 if (cfg.jsHeapMb > 0) {
   app.commandLine.appendSwitch("js-flags", `--max-old-space-size=${cfg.jsHeapMb}`);
@@ -434,7 +436,7 @@ function readState() {
     return {};
   }
 }
-const throttle = createThrottle(cfg, { note, because, pages: () => tabs?.pages() ?? [] });
+const throttle = createThrottle(cfg, { note, because, pages: () => tabs?.pages() ?? [], spared: () => tabs?.awake() ?? [] });
 const escapeHtml = (value) => String(value).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const homeButtonScript = (target) => `(() => {
   if (document.getElementById('appd-home-button')) return;

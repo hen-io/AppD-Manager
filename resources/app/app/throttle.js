@@ -1,17 +1,14 @@
 "use strict";
 const { app, BrowserWindow, WebContentsView, session } = require("electron");
 const coverWindow = require("./overlay");
-module.exports = function createThrottle(cfg, { note, because, pages = () => [] }) {
+module.exports = function createThrottle(cfg, { note, because, pages = () => [], spared = () => [] }) {
   let stoppedPids = [];
   const held = /* @__PURE__ */ new Set();
+  const pidsIn = (contents) => new Set([...new Set(contents)].filter((one) => !one.isDestroyed()).flatMap((one) => one.mainFrame.framesInSubtree.map((frame) => frame.osProcessId)));
+  const isSpared = (contents) => spared().includes(contents);
   function pagePids() {
-    const pids = /* @__PURE__ */ new Set();
-    const contents = [...BrowserWindow.getAllWindows().map((window) => window.webContents), ...pages()];
-    for (const one of new Set(contents)) {
-      if (one.isDestroyed()) continue;
-      for (const frame of one.mainFrame.framesInSubtree) pids.add(frame.osProcessId);
-    }
-    return [...pids].filter((pid) => pid > 0);
+    const keep = pidsIn(spared());
+    return [...pidsIn([...BrowserWindow.getAllWindows().map((window) => window.webContents), ...pages()])].filter((pid) => pid > 0 && !keep.has(pid));
   }
   function signalAll(pids, signal) {
     for (const pid of pids) {
@@ -172,6 +169,18 @@ module.exports = function createThrottle(cfg, { note, because, pages = () => [] 
     };
     const pause = async () => {
       if (shown().isDevToolsOpened()) return;
+      if (isSpared(shown())) {
+        clearTimeout(slowTimer);
+        ++round;
+        stopLimiter();
+        pausePage();
+        note("paused, all but the tabs that never sleep (pauseWhenUnfocused)");
+        watchdog = setInterval(() => {
+          if (window.isDestroyed()) clearInterval(watchdog);
+          else if (inUse()) back();
+        }, 1e3);
+        return;
+      }
       if (busy()) {
         pauseTimer = setTimeout(pause, Math.max(1e3, busyUntil - Date.now()));
         return;
@@ -219,7 +228,7 @@ module.exports = function createThrottle(cfg, { note, because, pages = () => [] 
         pauseTimer = setTimeout(pause, Math.max(0, cfg.pauseAfterSeconds * 1e3 - GRACE_MS));
       }
     };
-    const dropBacklog = () => session.defaultSession.closeAllConnections().catch(() => {
+    const dropBacklog = () => spared().length ? Promise.resolve() : session.defaultSession.closeAllConnections().catch(() => {
     });
     const SKIP_AFTER_MS = 3e4;
     const back = async () => {
@@ -232,7 +241,7 @@ module.exports = function createThrottle(cfg, { note, because, pages = () => [] 
       const mine = ++round;
       clearInterval(soundCheck);
       const awayMs = idleSince ? Date.now() - idleSince : 0;
-      if (cfg.skipMissedUpdates && awayMs >= SKIP_AFTER_MS && (stoppedPids.length || throttled)) {
+      if (cfg.skipMissedUpdates && awayMs >= SKIP_AFTER_MS && (stoppedPids.length || throttled) && !spared().length) {
         note(`back after ${Math.round(awayMs / 1e3)} s: connections closed so the app reconnects (skipMissedUpdates)`);
         await dropBacklog();
         if (mine !== round || window.isDestroyed()) return;
@@ -244,7 +253,7 @@ module.exports = function createThrottle(cfg, { note, because, pages = () => [] 
       }
       const idleMs = idleSince ? Date.now() - idleSince : 0;
       idleSince = 0;
-      const reloading = cfg.reloadAfterIdleSeconds > 0 && idleMs >= cfg.reloadAfterIdleSeconds * 1e3 && !window.isDestroyed();
+      const reloading = cfg.reloadAfterIdleSeconds > 0 && idleMs >= cfg.reloadAfterIdleSeconds * 1e3 && !window.isDestroyed() && !isSpared(shown());
       if (cover) {
         const view = cover;
         cover = null;
